@@ -792,6 +792,40 @@ local Library do
         Element:Refresh(ReturnList)
     end
 
+    Library.GetAutoloadConfig = function(self)
+        local Path = Library.Folders.Configs .. "/autoload.txt"
+        if isfile(Path) then
+            local Name = readfile(Path):gsub("^%s+", ""):gsub("%s+$", "")
+            if Name ~= "" and isfile(Library.Folders.Configs .. "/" .. Name .. ".json") then
+                return Name
+            end
+        end
+        return nil
+    end
+
+    Library.SetAutoloadConfig = function(self, Name)
+        local Path = Library.Folders.Configs .. "/autoload.txt"
+        if Name and Name ~= "" then
+            writefile(Path, Name)
+        elseif isfile(Path) then
+            delfile(Path)
+        end
+    end
+
+    -- Call this at the END of your script, after every element/flag has been created.
+    Library.LoadAutoloadConfig = function(self)
+        local Name = Library:GetAutoloadConfig()
+        if not Name then
+            return false
+        end
+
+        local Ok, Result = pcall(function()
+            return Library:LoadConfig(readfile(Library.Folders.Configs .. "/" .. Name .. ".json"))
+        end)
+
+        return Ok and Result == true, Name
+    end
+
     Library.ChangeItemTheme = function(self, Item, Properties)
         if type(Item) == "table" then
             Item = Item.Instance or Item
@@ -3884,6 +3918,7 @@ local Library do
         do
             local ConfigName
             local ConfigSelected
+            local AutoloadLabel
 
             local ConfigsDropdown = ConfigsSection:Dropdown({
                 Name = "Configs",
@@ -3924,6 +3959,12 @@ local Library do
                     Callback = function()
                         if ConfigSelected and ConfigSelected ~= "" then
                             delfile(Library.Folders.Configs .. "/" .. ConfigSelected .. ".json")
+                            if Library:GetAutoloadConfig() == nil and isfile(Library.Folders.Configs .. "/autoload.txt") then
+                                Library:SetAutoloadConfig(nil)
+                            end
+                            if AutoloadLabel then
+                                AutoloadLabel:SetText("Autoload: " .. (Library:GetAutoloadConfig() or "None"))
+                            end
                             Library:RefreshConfigsList(ConfigsDropdown)
                         end
                     end
@@ -3956,6 +3997,20 @@ local Library do
                     Library:RefreshConfigsList(ConfigsDropdown)
                 end
             })
+
+            ConfigsSection:Button({
+                Name = "Set as autoload",
+                Callback = function()
+                    if ConfigSelected and ConfigSelected ~= "" then
+                        Library:SetAutoloadConfig(ConfigSelected)
+                        if AutoloadLabel then
+                            AutoloadLabel:SetText("Autoload: " .. ConfigSelected)
+                        end
+                    end
+                end
+            })
+
+            AutoloadLabel = ConfigsSection:Label("Autoload: " .. (Library:GetAutoloadConfig() or "None"))
 
             Library:RefreshConfigsList(ConfigsDropdown)
         end
