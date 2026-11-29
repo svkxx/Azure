@@ -1759,35 +1759,6 @@ local Library do
                 BottomTab.Size = UDim2.new(1, 0, 0, 72)
                 BottomTab.BackgroundTransparency = 1
 
-                local Avatar = Instance.new("ImageLabel")
-                Avatar.Parent = BottomTab
-                Avatar.BackgroundTransparency = 1
-                Avatar.Size = UDim2.new(0, 44, 0, 44)
-                Avatar.Position = UDim2.new(0, 14, 0, 14)
-                Avatar.Image = Library:ResolveIcon("shield") 
-                Avatar.ImageColor3 = Library.Theme.Accent
-                Avatar.ScaleType = Enum.ScaleType.Fit
-                Avatar.ZIndex = 2
-                
-                -- Add padding so the shield fits perfectly inside the circle
-                local AvatarPadding = Instance.new("UIPadding")
-                AvatarPadding.PaddingTop = UDim.new(0, 8)
-                AvatarPadding.PaddingBottom = UDim.new(0, 8)
-                AvatarPadding.PaddingLeft = UDim.new(0, 8)
-                AvatarPadding.PaddingRight = UDim.new(0, 8)
-                AvatarPadding.Parent = Avatar
-
-                local AvatarCorner = Instance.new("UICorner")
-                AvatarCorner.CornerRadius = UDim.new(1, 0)
-                AvatarCorner.Parent = Avatar
-
-                local AvatarRing = Instance.new("UIStroke")
-                AvatarRing.Color = Library.Theme.Accent
-                AvatarRing.Transparency = 0.35
-                AvatarRing.Thickness = 1.5
-                AvatarRing.Parent = Avatar
-                Library:AddToTheme(AvatarRing, {Color = 'Accent'})
-
                 local Username = Instance.new("TextLabel")
                 Username.Parent = BottomTab
                 Username.BackgroundTransparency = 1
