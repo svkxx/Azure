@@ -1764,13 +1764,18 @@ local Library do
                 Avatar.BackgroundTransparency = 1
                 Avatar.Size = UDim2.new(0, 44, 0, 44)
                 Avatar.Position = UDim2.new(0, 14, 0, 14)
-                pcall(function()
-                    Avatar.Image = Players:GetUserThumbnailAsync(
-                        LocalPlayer.UserId,
-                        Enum.ThumbnailType.HeadShot,
-                        Enum.ThumbnailSize.Size420x420
-                    )
-                end)
+                Avatar.Image = "rbxassetid://10734898391" -- Lucide-style shield
+                Avatar.ImageColor3 = Library.Theme.Accent
+                Avatar.ScaleType = Enum.ScaleType.Fit
+                Avatar.ZIndex = 2
+                
+                -- Add padding so the shield fits perfectly inside the circle
+                local AvatarPadding = Instance.new("UIPadding")
+                AvatarPadding.PaddingTop = UDim.new(0, 8)
+                AvatarPadding.PaddingBottom = UDim.new(0, 8)
+                AvatarPadding.PaddingLeft = UDim.new(0, 8)
+                AvatarPadding.PaddingRight = UDim.new(0, 8)
+                AvatarPadding.Parent = Avatar
 
                 local AvatarCorner = Instance.new("UICorner")
                 AvatarCorner.CornerRadius = UDim.new(1, 0)
@@ -1790,7 +1795,7 @@ local Library do
                 Username.Size = UDim2.new(1, -80, 0, 17)
                 Username.TextXAlignment = Enum.TextXAlignment.Left
                 Username.TextTruncate = Enum.TextTruncate.AtEnd
-                Username.Text = "Time Left: 15d 4h"
+                Username.Text = "Time Left: Loading..."
                 Username.FontFace = Library.Font
                 Username.TextSize = 15
                 Username.TextColor3 = Library.Theme.Text
@@ -1809,6 +1814,48 @@ local Library do
                 UserSubtitle.TextTransparency = 0.45
                 UserSubtitle.TextColor3 = Library.Theme.Text
                 Library:AddToTheme(UserSubtitle, {TextColor3 = 'Text'})
+
+                -- LP_TIMELEFT Live Update Loop
+                local function UpdateWhitelistTime()
+                    local timeLeft = getgenv().LP_TIMELEFT
+                    
+                    if timeLeft == nil then
+                        -- Fallback if LuaProtect is not loaded (during development)
+                        pcall(function() Username.Text = "Time Left: Offline..." end)
+                        return
+                    elseif timeLeft == 0 then
+                        -- LuaProtect returns 0 for Lifetime keys
+                        pcall(function() Username.Text = "Time Left: Lifetime" end)
+                        return
+                    end
+                    
+                    -- Calculate Days, Hours, Minutes
+                    local days = math.floor(timeLeft / 86400)
+                    local hours = math.floor((timeLeft % 86400) / 3600)
+                    local minutes = math.floor((timeLeft % 3600) / 60)
+                    
+                    local timeString = ""
+                    if days > 0 then
+                        timeString = string.format("Time Left: %dd %dh", days, hours)
+                    elseif hours > 0 then
+                        timeString = string.format("Time Left: %dh %dm", hours, minutes)
+                    else
+                        timeString = string.format("Time Left: %dm", minutes)
+                    end
+                    
+                    pcall(function() Username.Text = timeString end)
+                end
+
+                -- Run it instantly so there is no 1-second delay on load
+                UpdateWhitelistTime()
+
+                -- Keep it updated every second
+                task.spawn(function()
+                    while not Library._Unloaded do
+                        UpdateWhitelistTime()
+                        task.wait(1)
+                    end
+                end)
 
                 Instances:Create("Frame", {
                     Parent = Items["Sidebar"].Instance,
