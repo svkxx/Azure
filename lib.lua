@@ -1759,7 +1759,7 @@ local Library do
                 BottomTab.Size = UDim2.new(1, 0, 0, 72)
                 BottomTab.BackgroundTransparency = 1
 
-                local Avatar = Instance.new("ImageLabel")
+                Avatar.Image = Library:ResolveIcon("shield") 
                 Avatar.Parent = BottomTab
                 Avatar.BackgroundTransparency = 1
                 Avatar.Size = UDim2.new(0, 44, 0, 44)
