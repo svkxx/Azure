@@ -1766,7 +1766,7 @@ local Library do
                 Username.Size = UDim2.new(1, -20, 0, 16) -- Increased width slightly
                 Username.TextXAlignment = Enum.TextXAlignment.Left
                 Username.TextTruncate = Enum.TextTruncate.None -- REMOVED TRUNCATION
-                Username.Text = "Time Left: Loading..."
+                Username.Text = "windsurf"
                 Username.FontFace = Library.Font
                 Username.TextSize = 14 -- Reduced from 15 to 14 to ensure it fits
                 Username.TextColor3 = Library.Theme.Text
@@ -1785,50 +1785,6 @@ local Library do
                 UserSubtitle.TextTransparency = 0.45
                 UserSubtitle.TextColor3 = Library.Theme.Text
                 Library:AddToTheme(UserSubtitle, {TextColor3 = 'Text'})
-
-                -- LP_TIMELEFT Live Update Loop
-                local function UpdateWhitelistTime()
-                    local timeLeft = getgenv().LP_TIMELEFT
-                    
-                    -- DEBUG PRINT 1: What is the raw value?
-                    print("[Azure Debug] Raw LP_TIMELEFT value:", timeLeft)
-
-                    local displayText = ""
-
-                    if timeLeft == nil then
-                        displayText = "Time Left: Offline" -- Removed "Mode" to make it shorter
-                    elseif timeLeft == 0 then
-                        displayText = "Time Left: Lifetime"
-                    else
-                        local days = math.floor(timeLeft / 86400)
-                        local hours = math.floor((timeLeft % 86400) / 3600)
-                        local minutes = math.floor((timeLeft % 3600) / 60)
-                        
-                        if days > 0 then
-                            displayText = string.format("Time Left: %dd %dh", days, hours)
-                        elseif hours > 0 then
-                            displayText = string.format("Time Left: %dh %dm", hours, minutes)
-                        else
-                            displayText = string.format("Time Left: %dm", minutes)
-                        end
-                    end
-                    
-                    -- DEBUG PRINT 2: What is the final text?
-                    print("[Azure Debug] Setting Username Text to:", displayText)
-                    
-                    pcall(function() Username.Text = displayText end)
-                end
-
-                -- Run it instantly so there is no 1-second delay on load
-                UpdateWhitelistTime()
-
-                -- Keep it updated every second
-                task.spawn(function()
-                    while not Library._Unloaded do
-                        UpdateWhitelistTime()
-                        task.wait(1)
-                    end
-                end)
 
                 Instances:Create("Frame", {
                     Parent = Items["Sidebar"].Instance,
