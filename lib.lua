@@ -1766,7 +1766,7 @@ local Library do
                 Username.Size = UDim2.new(1, -80, 0, 17)
                 Username.TextXAlignment = Enum.TextXAlignment.Left
                 Username.TextTruncate = Enum.TextTruncate.AtEnd
-                Username.Text = "Time Left: Loading..."
+                Username.Text = "Loading..."
                 Username.FontFace = Library.Font
                 Username.TextSize = 15
                 Username.TextColor3 = Library.Theme.Text
