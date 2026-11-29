@@ -1759,12 +1759,12 @@ local Library do
                 BottomTab.Size = UDim2.new(1, 0, 0, 72)
                 BottomTab.BackgroundTransparency = 1
 
-                Avatar.Image = Library:ResolveIcon("shield") 
+                local Avatar = Instance.new("ImageLabel")
                 Avatar.Parent = BottomTab
                 Avatar.BackgroundTransparency = 1
                 Avatar.Size = UDim2.new(0, 44, 0, 44)
                 Avatar.Position = UDim2.new(0, 14, 0, 14)
-                Avatar.Image = "rbxassetid://10734898391" -- Lucide-style shield
+                Avatar.Image = Library:ResolveIcon("shield") 
                 Avatar.ImageColor3 = Library.Theme.Accent
                 Avatar.ScaleType = Enum.ScaleType.Fit
                 Avatar.ZIndex = 2
