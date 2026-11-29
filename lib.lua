@@ -1762,23 +1762,23 @@ local Library do
                 local Username = Instance.new("TextLabel")
                 Username.Parent = BottomTab
                 Username.BackgroundTransparency = 1
-                Username.Position = UDim2.new(0, 70, 0, 15)
-                Username.Size = UDim2.new(1, -80, 0, 17)
+                Username.Position = UDim2.new(0, 14, 0.5, -12)
+                Username.Size = UDim2.new(1, -20, 0, 16) -- Increased width slightly
                 Username.TextXAlignment = Enum.TextXAlignment.Left
-                Username.TextTruncate = Enum.TextTruncate.AtEnd
-                Username.Text = "Loading..."
+                Username.TextTruncate = Enum.TextTruncate.None -- REMOVED TRUNCATION
+                Username.Text = "Time Left: Loading..."
                 Username.FontFace = Library.Font
-                Username.TextSize = 15
+                Username.TextSize = 14 -- Reduced from 15 to 14 to ensure it fits
                 Username.TextColor3 = Library.Theme.Text
                 Library:AddToTheme(Username, {TextColor3 = 'Text'})
 
                 local UserSubtitle = Instance.new("TextLabel")
                 UserSubtitle.Parent = BottomTab
                 UserSubtitle.BackgroundTransparency = 1
-                UserSubtitle.Position = UDim2.new(0, 70, 0, 37)
-                UserSubtitle.Size = UDim2.new(1, -80, 0, 14)
+                UserSubtitle.Position = UDim2.new(0, 14, 0.5, 6)
+                UserSubtitle.Size = UDim2.new(1, -20, 0, 14)
                 UserSubtitle.TextXAlignment = Enum.TextXAlignment.Left
-                UserSubtitle.TextTruncate = Enum.TextTruncate.AtEnd
+                UserSubtitle.TextTruncate = Enum.TextTruncate.None
                 UserSubtitle.Text = "Build: " .. (Window.Build ~= "" and Window.Build or "err") 
                 UserSubtitle.FontFace = Library.Font
                 UserSubtitle.TextSize = 12
