@@ -1789,7 +1789,7 @@ local Library do
                 Username.Size = UDim2.new(1, -80, 0, 17)
                 Username.TextXAlignment = Enum.TextXAlignment.Left
                 Username.TextTruncate = Enum.TextTruncate.AtEnd
-                Username.Text = LocalPlayer.DisplayName
+                Username.Text = "Time Left: 15d 4h"
                 Username.FontFace = Library.Font
                 Username.TextSize = 15
                 Username.TextColor3 = Library.Theme.Text
@@ -1802,7 +1802,7 @@ local Library do
                 UserSubtitle.Size = UDim2.new(1, -80, 0, 14)
                 UserSubtitle.TextXAlignment = Enum.TextXAlignment.Left
                 UserSubtitle.TextTruncate = Enum.TextTruncate.AtEnd
-                UserSubtitle.Text = Window.Name .. " · " .. (Window.SubName ~= "" and Window.SubName or "client")
+                UserSubtitle.Text = "Build: " .. (Window.SubName ~= "" and Window.SubName or "v0.1") 
                 UserSubtitle.FontFace = Library.Font
                 UserSubtitle.TextSize = 12
                 UserSubtitle.TextTransparency = 0.45
