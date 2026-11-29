@@ -1790,31 +1790,33 @@ local Library do
                 local function UpdateWhitelistTime()
                     local timeLeft = getgenv().LP_TIMELEFT
                     
+                    -- DEBUG PRINT 1: What is the raw value?
+                    print("[Azure Debug] Raw LP_TIMELEFT value:", timeLeft)
+
+                    local displayText = ""
+
                     if timeLeft == nil then
-                        -- Fallback if LuaProtect is not loaded (during development)
-                        pcall(function() Username.Text = "Time Left: Offline..." end)
-                        return
+                        displayText = "Time Left: Offline" -- Removed "Mode" to make it shorter
                     elseif timeLeft == 0 then
-                        -- LuaProtect returns 0 for Lifetime keys
-                        pcall(function() Username.Text = "Time Left: Lifetime" end)
-                        return
-                    end
-                    
-                    -- Calculate Days, Hours, Minutes
-                    local days = math.floor(timeLeft / 86400)
-                    local hours = math.floor((timeLeft % 86400) / 3600)
-                    local minutes = math.floor((timeLeft % 3600) / 60)
-                    
-                    local timeString = ""
-                    if days > 0 then
-                        timeString = string.format("Time Left: %dd %dh", days, hours)
-                    elseif hours > 0 then
-                        timeString = string.format("Time Left: %dh %dm", hours, minutes)
+                        displayText = "Time Left: Lifetime"
                     else
-                        timeString = string.format("Time Left: %dm", minutes)
+                        local days = math.floor(timeLeft / 86400)
+                        local hours = math.floor((timeLeft % 86400) / 3600)
+                        local minutes = math.floor((timeLeft % 3600) / 60)
+                        
+                        if days > 0 then
+                            displayText = string.format("Time Left: %dd %dh", days, hours)
+                        elseif hours > 0 then
+                            displayText = string.format("Time Left: %dh %dm", hours, minutes)
+                        else
+                            displayText = string.format("Time Left: %dm", minutes)
+                        end
                     end
                     
-                    pcall(function() Username.Text = timeString end)
+                    -- DEBUG PRINT 2: What is the final text?
+                    print("[Azure Debug] Setting Username Text to:", displayText)
+                    
+                    pcall(function() Username.Text = displayText end)
                 end
 
                 -- Run it instantly so there is no 1-second delay on load
