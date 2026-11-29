@@ -1703,6 +1703,7 @@ local Library do
             local Window = {
                 Name = Data.Name or Data.name or "Window",
                 SubName = Data.SubName or Data.subname or "",
+                Build = Data.Build or Data.build or "",
                 Logo = Data.Logo or Data.logo or CachedDefaultLogo,
                 Pages = { },
                 Items = { },
@@ -1802,7 +1803,7 @@ local Library do
                 UserSubtitle.Size = UDim2.new(1, -80, 0, 14)
                 UserSubtitle.TextXAlignment = Enum.TextXAlignment.Left
                 UserSubtitle.TextTruncate = Enum.TextTruncate.AtEnd
-                UserSubtitle.Text = "Build: " .. (Window.SubName ~= "" and Window.SubName or "v0.1") 
+                UserSubtitle.Text = "Build: " .. (Window.Build ~= "" and Window.Build or "err") 
                 UserSubtitle.FontFace = Library.Font
                 UserSubtitle.TextSize = 12
                 UserSubtitle.TextTransparency = 0.45
