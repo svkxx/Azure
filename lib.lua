@@ -37,6 +37,7 @@ local Library do
 
     local MathClamp = math.clamp
     local MathFloor = math.floor
+    local MathMax = math.max
 
     local TableInsert = table.insert
     local TableFind = table.find
@@ -656,6 +657,441 @@ local Library do
         end
     end
 
+    --==========================================================================
+    --  NOTIFICATIONS
+    --  Library:Notify(Title, Description, Duration, ShowBar)
+    --  Library:Notify({ Title = "", Description = "", Duration = 4, ShowBar = true })
+    --  All colors come from Library.Theme so they follow the menu theme.
+    --==========================================================================
+    Library.NotifyConfig = {
+        DefaultDuration = 4,
+        -- Distance from the top-right corner. Scale parts follow the viewport size.
+        Offset = UDim2New(0.01, 0, 0.02, 0),
+        Spacing = 8,
+        WidthScale = 0.15,
+        MinWidth = 230,
+        MaxWidth = 340,
+        MinHeight = 46,
+        VerticalPadding = 10,
+        SidePadding = 12,
+        IconSize = 22,
+        IconGap = 10,
+        CornerRadius = 8,
+        BarHeight = 2,
+        IgnoreGuiInset = false,
+        Enter = TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+        Exit = TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+        Stack = TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+    }
+
+    Library._Notifications = { }
+
+    Library.RemoveFromTheme = function(self, Item)
+        if type(Item) == "table" then
+            Item = Item.Instance or Item
+        end
+
+        self.ThemeMap[Item] = nil
+
+        for Index = #self.ThemeItems, 1, -1 do
+            if self.ThemeItems[Index].Item == Item then
+                TableRemove(self.ThemeItems, Index)
+            end
+        end
+    end
+
+    Library._NotifyMetrics = function(self)
+        local Holder = self.NotifHolder and self.NotifHolder.Instance
+        local Size = Holder and Holder.AbsoluteSize or Vector2New(0, 0)
+
+        if Size.X <= 0 or Size.Y <= 0 then
+            local Camera = Workspace.CurrentCamera
+            Size = Camera and Camera.ViewportSize or Vector2New(1920, 1080)
+        end
+
+        local Offset = self.NotifyConfig.Offset
+        local OffsetX = Offset.X.Scale * Size.X + Offset.X.Offset
+        local OffsetY = Offset.Y.Scale * Size.Y + Offset.Y.Offset
+
+        return Size, OffsetX, OffsetY
+    end
+
+    Library._RelayoutNotifications = function(self)
+        local Config = self.NotifyConfig
+        local _, OffsetX, OffsetY = self:_NotifyMetrics()
+        local Y = 0
+
+        for _, Notif in self._Notifications do
+            local Target = UDim2New(1, -OffsetX, 0, OffsetY + Y)
+            local Wrapper = Notif.Wrapper.Instance
+
+            if Notif.Fresh then
+                Notif.Fresh = false
+                Wrapper.Position = Target
+            else
+                if Notif.StackTween then
+                    Notif.StackTween:Cancel()
+                end
+
+                Notif.StackTween = TweenService:Create(Wrapper, Config.Stack, { Position = Target })
+                Notif.StackTween:Play()
+            end
+
+            Y += Notif.Height + Config.Spacing
+        end
+    end
+
+    Library._DismissNotification = function(self, Notif)
+        if Notif.Dismissing then
+            return
+        end
+
+        Notif.Dismissing = true
+
+        local Index = TableFind(self._Notifications, Notif)
+        if Index then
+            TableRemove(self._Notifications, Index)
+        end
+
+        -- Cards below slide up to fill the gap while this one leaves.
+        self:_RelayoutNotifications()
+
+        if Notif.EnterTween then
+            Notif.EnterTween:Cancel()
+        end
+
+        local _, OffsetX = self:_NotifyMetrics()
+        local Card = Notif.Card.Instance
+
+        local ExitTween = TweenService:Create(Card, self.NotifyConfig.Exit, {
+            Position = UDim2New(0, Notif.Width + OffsetX + 40, 0, 0),
+            GroupTransparency = 1
+        })
+
+        ExitTween.Completed:Connect(function()
+            for _, Item in Notif.Themed do
+                self:RemoveFromTheme(Item)
+            end
+
+            if Notif.Wrapper and Notif.Wrapper.Instance then
+                Notif.Wrapper.Instance:Destroy()
+            end
+        end)
+
+        ExitTween:Play()
+    end
+
+    Library._UpdateNotifications = function(self, DeltaTime)
+        if self._Unloaded then
+            return
+        end
+
+        for _, Notif in TableClone(self._Notifications) do
+            if not Notif.Persistent and not Notif.Hovered then
+                Notif.Remaining -= DeltaTime
+
+                if Notif.Remaining <= 0 then
+                    Notif.Remaining = 0
+                    self:_DismissNotification(Notif)
+                elseif Notif.Fill then
+                    Notif.Fill.Size = UDim2New(Notif.Remaining / Notif.Duration, 0, 0, self.NotifyConfig.BarHeight)
+                end
+            end
+        end
+    end
+
+    local TextService = game:GetService("TextService")
+
+    local function GetNotifFont(Bold)
+        local Base = Library.Font
+
+        if typeof(Base) ~= "Font" then
+            Base = Font.fromEnum(Enum.Font.BuilderSans)
+        end
+
+        if Bold then
+            return Font.new(Base.Family, Enum.FontWeight.SemiBold, Base.Style)
+        end
+
+        return Base
+    end
+
+    -- Measures wrapped text height. Yields briefly while the font loads.
+    local function MeasureTextHeight(Text, FontFace, Size, Width)
+        local Params = InstanceNew("GetTextBoundsParams")
+        Params.Text = Text
+        Params.Font = FontFace
+        Params.Size = Size
+        Params.Width = Width
+
+        local Ok, Bounds = pcall(function()
+            return TextService:GetTextBoundsAsync(Params)
+        end)
+
+        if Ok and Bounds then
+            return MathFloor(Bounds.Y + 0.5)
+        end
+
+        return Size
+    end
+
+    local function GetNotifHolder()
+        if Library.NotifHolder and Library.NotifHolder.Instance and Library.NotifHolder.Instance.Parent then
+            return Library.NotifHolder
+        end
+
+        Library.NotifHolder = Instances:Create("ScreenGui", {
+            Parent = gethui(),
+            Name = "\0",
+            ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+            DisplayOrder = 3,
+            ResetOnSpawn = false,
+            IgnoreGuiInset = Library.NotifyConfig.IgnoreGuiInset
+        })
+
+        Library:Connect(Library.NotifHolder.Instance:GetPropertyChangedSignal("AbsoluteSize"), function()
+            Library:_RelayoutNotifications()
+        end, "\0NotifyResize")
+
+        Library:Connect(RunService.Heartbeat, function(DeltaTime)
+            Library:_UpdateNotifications(DeltaTime)
+        end, "\0NotifyHeartbeat")
+
+        return Library.NotifHolder
+    end
+
+    Library.Notify = function(self, Title, Description, Duration, ShowBar)
+        if self._Unloaded then
+            return
+        end
+
+        if type(Title) == "table" then
+            local Data = Title
+            Title = Data.Title or Data.Name
+            Description = Data.Description or Data.Text
+            Duration = Data.Duration
+            ShowBar = Data.ShowBar
+        end
+
+        Title = (Title ~= nil and Title ~= "") and tostring(Title) or nil
+        Description = (Description ~= nil and Description ~= "") and tostring(Description) or nil
+
+        if not Title and not Description then
+            return
+        end
+
+        local Config = self.NotifyConfig
+
+        if type(Duration) ~= "number" then
+            Duration = Config.DefaultDuration
+        end
+
+        local Persistent = Duration <= 0 or Duration == math.huge
+        ShowBar = (ShowBar ~= false) and not Persistent
+
+        self._NotifySeq = (self._NotifySeq or 0) + 1
+        local Sequence = self._NotifySeq
+
+        task.spawn(function()
+            if self._Unloaded then
+                return
+            end
+
+            local Holder = GetNotifHolder()
+            local ViewSize, OffsetX = self:_NotifyMetrics()
+
+            local Width = MathClamp(MathFloor(ViewSize.X * Config.WidthScale), Config.MinWidth, Config.MaxWidth)
+            local TextX = Config.SidePadding + Config.IconSize + Config.IconGap
+            local TextWidth = Width - TextX - Config.SidePadding
+
+            local TitleHeight = Title and MeasureTextHeight(Title, GetNotifFont(true), 14, TextWidth) or 0
+            local DescHeight = Description and MeasureTextHeight(Description, GetNotifFont(false), 13, TextWidth) or 0
+            local BlockHeight = TitleHeight + DescHeight + ((Title and Description) and 2 or 0)
+
+            if self._Unloaded then
+                return
+            end
+
+            local Themed = { }
+
+            local Wrapper = Instances:Create("Frame", {
+                Parent = Holder.Instance,
+                Name = "\0",
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                AnchorPoint = Vector2New(1, 0),
+                Size = UDim2FromOffset(Width, Config.MinHeight),
+                Position = UDim2New(1, -OffsetX, 0, 0)
+            })
+
+            local Card = Instances:Create("CanvasGroup", {
+                Parent = Wrapper.Instance,
+                Name = "\0",
+                BorderSizePixel = 0,
+                Size = UDim2New(1, 0, 1, 0),
+                Position = UDim2New(0, Width + OffsetX + 40, 0, 0)
+            })
+            Card:AddToTheme({ BackgroundColor3 = "Background" })
+            TableInsert(Themed, Card)
+
+            Instances:Create("UICorner", {
+                Parent = Card.Instance,
+                Name = "\0",
+                CornerRadius = UDimNew(0, Config.CornerRadius)
+            })
+
+            local Stroke = Instances:Create("UIStroke", {
+                Parent = Card.Instance,
+                Name = "\0",
+                Thickness = 1,
+                ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            })
+            Stroke:AddToTheme({ Color = "Outline" })
+            TableInsert(Themed, Stroke)
+
+            Instances:Create("ImageLabel", {
+                Parent = Card.Instance,
+                Name = "\0",
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Image = CachedDefaultLogo,
+                AnchorPoint = Vector2New(0, 0.5),
+                Position = UDim2New(0, Config.SidePadding, 0.5, -1),
+                Size = UDim2FromOffset(Config.IconSize, Config.IconSize)
+            })
+
+            local TextHolder = Instances:Create("Frame", {
+                Parent = Card.Instance,
+                Name = "\0",
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                AnchorPoint = Vector2New(0, 0.5),
+                Position = UDim2New(0, TextX, 0.5, -1),
+                Size = UDim2New(0, TextWidth, 0, BlockHeight)
+            })
+
+            Instances:Create("UIListLayout", {
+                Parent = TextHolder.Instance,
+                Name = "\0",
+                FillDirection = Enum.FillDirection.Vertical,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDimNew(0, 2)
+            })
+
+            if Title then
+                local TitleLabel = Instances:Create("TextLabel", {
+                    Parent = TextHolder.Instance,
+                    Name = "\0",
+                    LayoutOrder = 1,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Size = UDim2New(1, 0, 0, TitleHeight),
+                    FontFace = GetNotifFont(true),
+                    TextSize = 14,
+                    TextWrapped = true,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextYAlignment = Enum.TextYAlignment.Top,
+                    Text = Title
+                })
+                TitleLabel:AddToTheme({ TextColor3 = "Text" })
+                TableInsert(Themed, TitleLabel)
+            end
+
+            if Description then
+                local DescriptionLabel = Instances:Create("TextLabel", {
+                    Parent = TextHolder.Instance,
+                    Name = "\0",
+                    LayoutOrder = 2,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Size = UDim2New(1, 0, 0, DescHeight),
+                    FontFace = GetNotifFont(false),
+                    TextSize = 13,
+                    TextWrapped = true,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextYAlignment = Enum.TextYAlignment.Top,
+                    Text = Description
+                })
+                DescriptionLabel:AddToTheme({
+                    TextColor3 = function()
+                        return Library.Theme.Text:Lerp(Library.Theme.Background, 0.4)
+                    end
+                })
+                TableInsert(Themed, DescriptionLabel)
+            end
+
+            local Fill
+            if ShowBar then
+                Fill = Instances:Create("Frame", {
+                    Parent = Card.Instance,
+                    Name = "\0",
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    Position = UDim2New(0, 0, 1, -Config.BarHeight),
+                    Size = UDim2New(1, 0, 0, Config.BarHeight)
+                })
+                Fill:AddToTheme({ BackgroundColor3 = "Accent" })
+                TableInsert(Themed, Fill)
+            end
+
+            local Button = Instances:Create("TextButton", {
+                Parent = Card.Instance,
+                Name = "\0",
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                AutoButtonColor = false,
+                Text = "",
+                ZIndex = 5,
+                Size = UDim2New(1, 0, 1, 0)
+            })
+
+            local Height = MathMax(Config.MinHeight, BlockHeight + Config.VerticalPadding * 2)
+            Wrapper.Instance.Size = UDim2FromOffset(Width, Height)
+
+            local Notif = {
+                Wrapper = Wrapper,
+                Card = Card,
+                Fill = Fill and Fill.Instance or nil,
+                Themed = Themed,
+                Width = Width,
+                Height = Height,
+                Duration = Duration,
+                Remaining = Duration,
+                Persistent = Persistent,
+                Hovered = false,
+                Dismissing = false,
+                Fresh = true,
+                Sequence = Sequence
+            }
+
+            Button.Instance.MouseEnter:Connect(function()
+                Notif.Hovered = true
+            end)
+
+            Button.Instance.MouseLeave:Connect(function()
+                Notif.Hovered = false
+            end)
+
+            Button.Instance.MouseButton1Click:Connect(function()
+                self:_DismissNotification(Notif)
+            end)
+
+            local InsertAt = #self._Notifications + 1
+            for Index, Other in self._Notifications do
+                if Other.Sequence > Sequence then
+                    InsertAt = Index
+                    break
+                end
+            end
+
+            TableInsert(self._Notifications, InsertAt, Notif)
+            self:_RelayoutNotifications()
+
+            Notif.EnterTween = TweenService:Create(Card.Instance, Config.Enter, { Position = UDim2New(0, 0, 0, 0) })
+            Notif.EnterTween:Play()
+        end)
+    end
+
     Library.Unload = function(self)
         self._Unloaded = true
         self:CleanupBlur()
@@ -678,6 +1114,11 @@ local Library do
         if self.UnusedHolder then
             self.UnusedHolder:Clean()
         end
+        if self.NotifHolder then
+            self.NotifHolder:Clean()
+        end
+        self._Notifications = { }
+
 
         self:CleanupBlur()
         Library = nil
@@ -1766,7 +2207,7 @@ local Library do
                 Username.Size = UDim2.new(1, -20, 0, 16) -- Increased width slightly
                 Username.TextXAlignment = Enum.TextXAlignment.Left
                 Username.TextTruncate = Enum.TextTruncate.None -- REMOVED TRUNCATION
-                Username.Text = "windsurf"
+                Username.Text = "Time Left: Loading..."
                 Username.FontFace = Library.Font
                 Username.TextSize = 14 -- Reduced from 15 to 14 to ensure it fits
                 Username.TextColor3 = Library.Theme.Text
@@ -1785,6 +2226,48 @@ local Library do
                 UserSubtitle.TextTransparency = 0.45
                 UserSubtitle.TextColor3 = Library.Theme.Text
                 Library:AddToTheme(UserSubtitle, {TextColor3 = 'Text'})
+
+                -- LP_TIMELEFT Live Update Loop
+                local function UpdateWhitelistTime()
+                    local timeLeft = getgenv().LP_TIMELEFT
+                    
+                    if timeLeft == nil then
+                        -- Fallback if LuaProtect is not loaded (during development)
+                        pcall(function() Username.Text = "Time Left: Offline..." end)
+                        return
+                    elseif timeLeft == 0 then
+                        -- LuaProtect returns 0 for Lifetime keys
+                        pcall(function() Username.Text = "Time Left: Lifetime" end)
+                        return
+                    end
+                    
+                    -- Calculate Days, Hours, Minutes
+                    local days = math.floor(timeLeft / 86400)
+                    local hours = math.floor((timeLeft % 86400) / 3600)
+                    local minutes = math.floor((timeLeft % 3600) / 60)
+                    
+                    local timeString = ""
+                    if days > 0 then
+                        timeString = string.format("Time Left: %dd %dh", days, hours)
+                    elseif hours > 0 then
+                        timeString = string.format("Time Left: %dh %dm", hours, minutes)
+                    else
+                        timeString = string.format("Time Left: %dm", minutes)
+                    end
+                    
+                    pcall(function() Username.Text = timeString end)
+                end
+
+                -- Run it instantly so there is no 1-second delay on load
+                UpdateWhitelistTime()
+
+                -- Keep it updated every second
+                task.spawn(function()
+                    while not Library._Unloaded do
+                        UpdateWhitelistTime()
+                        task.wait(1)
+                    end
+                end)
 
                 Instances:Create("Frame", {
                     Parent = Items["Sidebar"].Instance,
